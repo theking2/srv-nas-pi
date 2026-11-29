@@ -1,0 +1,30 @@
+# MeTube: web UI for yt-dlp. Replaces the OMV Downloader plugin (not ported to OMV 8).
+# LAN only: published on the LAN address of srv-nas-pi, http://192.168.111.11:8081
+# MeTube has no login, so it must not be published on the DMZ address (192.168.0.11).
+name: metube
+
+services:
+  metube:
+    image: ghcr.io/alexta69/metube:latest
+    container_name: metube
+    restart: unless-stopped
+    ports:
+      - 192.168.111.11:8081:8081
+    environment:
+      - PUID=1000                 # admin
+      - PGID=100                  # users, like the media share
+      - UMASK=002
+      - TZ=Europe/Zurich
+      - DOWNLOAD_DIR=/downloads
+      - STATE_DIR=/state          # queue and history, outside the media share
+    volumes:
+      - /pool0/archive/media/downloads/metube:/downloads
+      - CHANGE_TO_COMPOSE_DATA_PATH/metube:/state
+    logging:
+      options:
+        max-size: "1M"
+        max-file: "2"
+    deploy:
+      resources:
+        limits:
+          memory: 1G              # ffmpeg merges; the Pi has 8G shared with Nextcloud, Jellyfin, ...
