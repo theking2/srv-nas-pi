@@ -94,6 +94,14 @@ Notes:
 
 Example: a new service `<name>.kingma` that NPM proxies over TLS with a certificate from step-ca. Replace `<name>` and `<id>` throughout.
 
+**Shortcut:** after the DNS entry (step 1), [`npm-step-proxy.sh`](npm-step-proxy.sh) does steps 2 to 4 in one run on srv-nas-pi: it issues the certificate, uploads it, creates the proxy host and enables `npm-cert-renew@<id>`. Needs `step`, `curl` and `jq`; run `./npm-step-proxy.sh -h` for all options.
+
+```sh
+./npm-step-proxy.sh -d <name>.kingma -H <backend-ip> -p <port>
+```
+
+**Access list:** NPM serves every proxy host on all its listeners, including the WAN forward (`192.168.0.11:9443`). A host without an access list is reachable from the internet by anyone who sends its `Host` header, even if DNS only knows the name in the LAN. The script therefore attaches the NPM access list `LAN only` to every host it creates (`-a <list>` for another one) and stops before creating anything if that list does not exist. `-a none` creates a public host on purpose. Create the list once under Access Lists: allow `192.168.111.0/26`, deny all, no authorization. When adding a host by hand (step 3), select it on the Access tab.
+
 #### 1. DNS entry
 
 The local nameserver is `net-ns` (`192.168.111.2`, dnsmasq, domain `kingma`, also the DHCP server for `192.168.111.0/26`). dnsmasq serves `/etc/hosts` on net-ns, but that file is generated: do not edit it. The local names live in `/etc/hosts.base`. All names that NPM proxies are listed there on the lines for srv-nas-pi, the host that runs NPM. Add the new name to one of them:
@@ -153,6 +161,7 @@ Add `--san <other-name>` for further names. `<name>.crt` contains leaf and inter
 1. SSL Certificates > Add SSL Certificate > Custom: name `<name>.kingma`, Certificate `<name>.crt`, Certificate Key `<name>.key`, Intermediate empty.
 2. Proxy Hosts > Add: domain `<name>.kingma`, scheme and forward hostname/IP/port of the backend, Websockets Support if the app needs it.
 3. SSL tab: select the new certificate, enable Force SSL and HTTP/2.
+4. Access tab: select `LAN only` unless the host is meant to be public (see above).
 
 Delete the local copies of `<name>.key` after the upload, NPM holds the key now.
 
