@@ -9,7 +9,7 @@ srv-nas-pi is monitored by the Icinga 2 master on [srv-monitor](https://github.c
 | Connection | master connects to the agent on TCP 5665 (LAN only, not forwarded on the router) |
 | Config | from the Director (`accept_config`, `accept_commands`, `conf.d` disabled) |
 | Own plugins | [`plugins/`](plugins) in `/usr/local/lib/nagios/plugins/` |
-| Root rights | [`sudoers/icinga`](sudoers/icinga) in `/etc/sudoers.d/icinga` (exact `smartctl -H -A` per disk, `vcgencmd get_throttled`) |
+| Root rights | [`sudoers/icinga`](sudoers/icinga) in `/etc/sudoers.d/icinga` (exact `smartctl -H -A` per disk, `vcgencmd get_throttled`, `docker ps -a` with a fixed format) |
 
 The Director objects (commands, templates, host and services) are created by [`icinga/director/srv-nas-pi.sh`](https://github.com/theking2/srv-monitor/blob/main/icinga/director/srv-nas-pi.sh) in the srv-monitor repo.
 
@@ -22,6 +22,7 @@ The Director objects (commands, templates, host and services) are created by [`i
 | `check_pi_health` | SoC temperature (warn 70, crit 80 °C), under-voltage and throttling | sudo `vcgencmd` |
 | `check_memavail` | `MemAvailable` (warn 10 %, crit 5 %), reports the ZFS ARC size | no |
 | `check_units` | given systemd units are active (crit), any failed unit (warn) | no |
+| `check_docker` | given containers exist and run (crit), not `unhealthy` (crit); warns while the health check is starting or the container has been up less than 2 minutes (restart, restart loop) | sudo `docker ps` |
 | `check_link` | interface up with carrier, speed, expected IPv4 address, gateway pinged through that interface (`ping -I`); warns once after a link flap or new rx/tx errors (state in `/var/lib/icinga2/check_link.<iface>`) | no |
 
 `check_smart_disk` reports "attribute below threshold in the past" as OK: it is history, not a current fault.
@@ -36,6 +37,7 @@ The Director objects (commands, templates, host and services) are created by [`i
 | `smart backup-hdd` | agent | Seagate ST31500341AS 1.5 TB backup HDD on USB/eSATA (`-d usbsunplus`, warn 50, crit 55 °C) |
 | `pi health` | agent | `check_pi_health` |
 | `systemd units` | agent | `openmediavault-engined`, `docker`, `smartmontools`, `zfs-zed`, `nginx`, `php8.4-fpm`, `ssh`, `nut-monitor`, `collectd`, `monit` |
+| `docker Nextcloud`, `docker Lyrion`, `docker NPM`, `docker Tor`, `docker Transmission` | agent | `check_docker` every 2 minutes: `nextcloud`, `nextcloud-db`, `nextcloud-redis`; `lms`; `nginx-proxy`; `tor-relay`; `transmission` |
 | `link eth0 LAN`, `link eth1 DMZ` | agent | `check_link` every minute: 1000 Mbit/s, `192.168.111.11` and `192.168.0.11`, gateways `192.168.111.30` and `192.168.0.1` |
 | `ping`, `ssh` | master | reachability |
 | `ping DMZ` | master | `192.168.0.11` from srv-monitor's own DMZ interface (`192.168.0.22`), so it tests the DMZ link without the router |
