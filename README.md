@@ -191,3 +191,9 @@ sudo systemctl disable dphys-swapfile
 - Disabled `clamav-freshclam-once.timer`. It clashed with the running `clamav-freshclam.service` daemon over the log lock and failed nightly; the daemon keeps the database up to date.
 - `/etc/sudoers.d/debian_frontend` set to mode 0440. With 0644 sudo ignored the file, so `env_keep += DEBIAN_FRONTEND` is now in effect.
 - Still open: the OMV rsync job to `Johannes@ws-white/e$` now points at the new workstation; check account, share and SSH key there.
+
+2026-11-29:
+
+- Removed the Downloader plugin (`apt purge openmediavault-downloader`). Version 7.0 was left over from OMV 7. No repo offers an 8.x build, and on OMV 8.7.1 its config failed validation (`uploadref: The value '0' is not a valid UUIDv4.`), so the Services > Downloader page could not load. Two queued jobs were lost: an NPO episode (curl) and a YouTube track (yt-dlp, m4a), both for `media`. Backup of the plugin config, the job list and `config.xml`: `/root/backup-downloader-20261129-185322.tar.gz`.
+- `/usr/bin/youtube-dl` (yt-dlp, not owned by a package) is still there for manual downloads.
+- Upstream issue for an OMV 8 release: [openmediavault-downloader#30](https://github.com/OpenMediaVault-Plugin-Developers/openmediavault-downloader/issues/30). Port in progress in the fork [theking2/openmediavault-downloader](https://github.com/theking2/openmediavault-downloader).
