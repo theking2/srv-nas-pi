@@ -4,7 +4,7 @@ Web UI for [yt-dlp](https://github.com/yt-dlp/yt-dlp): paste a link, pick video 
 
 - Image: `ghcr.io/alexta69/metube` ([alexta69/metube](https://github.com/alexta69/metube)), arm64
 - Managed in OMV under Services > Compose > Files as `metube`
-- UI: <http://192.168.111.11:8081> (LAN address only, no NPM yet)
+- UI: <http://metube.kingma:8081> (DNS entry in `hosts.base` on net-ns, points to `192.168.111.11`; LAN address only, no NPM yet)
 - Downloads: `/pool0/archive/media/downloads/metube`, share `media`, folder `downloads/metube` (`\\srv-nas-pi\media\downloads\metube`)
 - Queue and history: `CHANGE_TO_COMPOSE_DATA_PATH/metube` (`/pool0/storage/compose/metube`)
 - Files belong to `admin:users` (`PUID=1000`, `PGID=100`)
@@ -14,7 +14,7 @@ Web UI for [yt-dlp](https://github.com/yt-dlp/yt-dlp): paste a link, pick video 
 MeTube has no authentication. That is why the port is published on the LAN address only and not on the DMZ address `192.168.0.11`. Check:
 
 ```sh
-curl -s -o /dev/null -w "%{http_code}\n" http://192.168.111.11:8081/   # 200
+curl -s -o /dev/null -w "%{http_code}\n" http://metube.kingma:8081/     # 200
 curl -s -m 4 http://192.168.0.11:8081/ || echo "not on DMZ (good)"       # run on srv-nas-pi
 ```
 
@@ -29,4 +29,4 @@ curl -s -m 4 http://192.168.0.11:8081/ || echo "not on DMZ (good)"       # run o
 
 ## Later: through NPM
 
-Planned: proxy host `metube.kingma` → `192.168.111.11:8081` with Websockets Support and a LAN-only access list (allow `192.168.111.0/26`), DNS entry in `hosts.base` on net-ns (see `containers/npm/README.md`), then publish the port on `127.0.0.1` only. The access list must come first: NPM serves LAN-only names on the WAN listener too.
+Planned: proxy host `metube.kingma` → `192.168.111.11:8081` with Websockets Support and a LAN-only access list (allow `192.168.111.0/26`), then publish the port on `127.0.0.1` only. The access list must come first: NPM serves LAN-only names on the WAN listener too. The DNS entry already exists, so the address then becomes `https://metube.kingma` without a port.
