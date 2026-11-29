@@ -96,18 +96,28 @@ Example: a new service `<name>.kingma` that NPM proxies over TLS with a certific
 
 #### 1. DNS entry
 
-The local nameserver is `net-ns` (`192.168.111.2`, dnsmasq, domain `kingma`, also the DHCP server for `192.168.111.0/26`). Add a record on it that points the new name to srv-nas-pi, the host that runs NPM:
+The local nameserver is `net-ns` (`192.168.111.2`, dnsmasq, domain `kingma`, also the DHCP server for `192.168.111.0/26`). dnsmasq serves `/etc/hosts` on net-ns, but that file is generated: do not edit it. The local names live in `/etc/hosts.base`. All names that NPM proxies are listed there on the lines for srv-nas-pi, the host that runs NPM. Add the new name to one of them:
 
 ```sh
-# /etc/dnsmasq.conf on net-ns
-host-record=<name>.kingma,192.168.111.11
+# /etc/hosts.base on net-ns
+192.168.111.11 lyrion.kingma npm.kingma router.kingma ha.kingma monitor.kingma pi-nas.kingma <name>.kingma
 ```
+
+Then, as user `j` on net-ns, rebuild `/etc/hosts`:
 
 ```sh
-sudo systemctl restart dnsmasq    # a SIGHUP does not re-read dnsmasq.conf
+cd ~ && ./update-hosts
 ```
 
-`/etc/dnsmasq.hosts.conf` is the DHCP hosts file (MAC, name, IP) and is not the place for this record. `host-record` also works for names that are not DHCP clients.
+`update-hosts` copies `/etc/hosts.base`, appends the current [StevenBlack/hosts](https://github.com/StevenBlack/hosts) blocklist, moves the result to `/etc/hosts` and reloads dnsmasq (SIGHUP, which re-reads `/etc/hosts`). A direct edit of `/etc/hosts` works until the next run of `update-hosts`, then it is gone.
+
+A name must point only to `192.168.111.11`. If it is also on another line of `/etc/hosts.base`, or is the name of a DHCP reservation in `/etc/dnsmasq.hosts.conf` (MAC, name, IP), dnsmasq returns both addresses and clients may try the wrong one first. Remove or comment out the old entry. Example: `pi-nas` had a `.33` line in `hosts.base` and reservations for `.33` and `.44` from its time on the LAN.
+
+Find all entries for a name before you change anything:
+
+```sh
+grep -n '<name>' /etc/hosts.base /etc/dnsmasq.hosts.conf
+```
 
 srv-nas-pi has two NICs in two networks with separate ISPs:
 
@@ -121,7 +131,7 @@ There is no route between the two networks, so local clients must resolve names 
 Check from a client:
 
 ```sh
-dig +short @192.168.111.2 <name>.kingma    # must print 192.168.111.11
+dig +short @192.168.111.2 <name>.kingma    # must print only 192.168.111.11
 getent hosts <name>.kingma                 # same result through the client's resolver
 ```
 
