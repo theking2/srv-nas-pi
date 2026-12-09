@@ -2,6 +2,7 @@
 Description=Renew step-ca certificate npm-%i for Nginx Proxy Manager
 After=network-online.target docker.service
 Wants=network-online.target
+RequiresMountsFor=/pool0/storage
 
 [Service]
 Type=simple
