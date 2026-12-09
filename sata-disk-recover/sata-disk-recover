@@ -1,0 +1,63 @@
+#!/bin/bash
+# sata-disk-recover - make sure the pool SSDs identified correctly before ZFS imports the pool.
+#
+# After a cold start the WD Red SA500 SSDs (Silicon Motion SM2259) can be probed while still
+# initialising: they then show up as "SM2259AC-10-0082", 1 GiB, 3.0 Gbps, and pool0 cannot be
+# imported. libata does not re-read a disk's identity on its own. Writing "- - -" to the host's
+# scan file makes it reset the link and re-probe.
+#
+# Exits 0 as soon as EXPECT_DISKS disks on AHCI hosts report the expected model and size, so the
+# normal boot is not delayed. Otherwise: delete the wrong devices, rescan, retry until TIMEOUT,
+# then exit 1 (the unit shows as failed; the import is not blocked).
+#
+# Usage: sata-disk-recover [-n]      -n: only report what would be done
+# Settings (environment or /etc/default/sata-disk-recover): EXPECT_DISKS EXPECT_MODEL MIN_GB TIMEOUT INTERVAL
+set -u
+[ -r /etc/default/sata-disk-recover ] && . /etc/default/sata-disk-recover
+: "${EXPECT_DISKS:=4}" "${EXPECT_MODEL:=WD Red SA500}" "${MIN_GB:=1000}" "${TIMEOUT:=120}" "${INTERVAL:=10}"
+DRY=0; [ "${1:-}" = "-n" ] && DRY=1
+MIN_SECTORS=$((MIN_GB * 1953125))   # 512-byte sectors in MIN_GB (decimal GB)
+
+good=0; rescan=(); baddevs=()
+evaluate() {
+  good=0; rescan=(); baddevs=()
+  local h n d model size hostgood
+  for h in /sys/class/scsi_host/host*; do
+    [ "$(cat "$h/proc_name" 2>/dev/null)" = ahci ] || continue
+    n=${h##*host}; hostgood=0
+    for d in /sys/class/scsi_device/$n:*; do
+      [ -e "$d" ] || continue
+      model=$(cat "$d/device/model" 2>/dev/null)
+      size=$(cat "$d"/device/block/*/size 2>/dev/null | head -1)
+      if [[ $model == *"$EXPECT_MODEL"* && ${size:-0} -ge $MIN_SECTORS ]]; then
+        good=$((good + 1)); hostgood=1
+      else
+        baddevs+=("$d")
+        echo "host$n: unexpected device '${model:-?}', ${size:-0} sectors"
+      fi
+    done
+    [ $hostgood -eq 1 ] || rescan+=("$h")
+  done
+}
+
+deadline=$((SECONDS + TIMEOUT))
+while :; do
+  evaluate
+  if [ "$good" -ge "$EXPECT_DISKS" ]; then
+    echo "OK: $good of $EXPECT_DISKS disks identified as '$EXPECT_MODEL'"
+    exit 0
+  fi
+  if [ $SECONDS -ge $deadline ]; then
+    echo "ERROR: only $good of $EXPECT_DISKS disks identified correctly after ${TIMEOUT}s" >&2
+    exit 1
+  fi
+  echo "$good of $EXPECT_DISKS disks identified correctly, rescanning ${#rescan[@]} host(s)"
+  for d in "${baddevs[@]}"; do
+    if [ $DRY -eq 1 ]; then echo "would delete $d"; else echo 1 > "$d/device/delete"; fi
+  done
+  for h in "${rescan[@]}"; do
+    if [ $DRY -eq 1 ]; then echo "would rescan $h"; else echo "- - -" > "$h/scan"; fi
+  done
+  [ $DRY -eq 1 ] || udevadm settle --timeout=5
+  sleep "$INTERVAL"
+done
