@@ -1,0 +1,15 @@
+[Unit]
+Description=Check that the pool SSDs identified correctly, rescan SATA if not
+Documentation=https://github.com/theking2/srv-nas-pi/tree/main/sata-disk-recover
+DefaultDependencies=no
+Wants=systemd-udev-settle.service
+After=systemd-udev-settle.service systemd-modules-load.service
+Before=zfs-import-cache.service zfs-import-scan.service zfs-import.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/sata-disk-recover
+TimeoutStartSec=150
+
+[Install]
+WantedBy=zfs-import.target
