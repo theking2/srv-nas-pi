@@ -7,8 +7,13 @@ while getopts "p:w:c:" o; do
   case $o in p) POOL=$OPTARG;; w) WARN=$OPTARG;; c) CRIT=$OPTARG;; *) echo "UNKNOWN - bad option"; exit 3;; esac
 done
 command -v zpool >/dev/null || { echo "UNKNOWN - zpool not found"; exit 3; }
-out=$(zpool list -Hpo name,health,cap,size,alloc $POOL 2>&1) || { echo "UNKNOWN - $out"; exit 3; }
-[ -n "$out" ] || { echo "UNKNOWN - no pools"; exit 3; }
+out=$(zpool list -Hpo name,health,cap,size,alloc $POOL 2>&1); zrc=$?
+# A pool that is not imported (disks missing or not ready at boot) is an outage, not an unknown.
+case $out in
+  *"no such pool"*|*"no pools available"*) echo "CRITICAL - ${POOL:-pool} not imported: $out"; exit 2;;
+esac
+[ $zrc -eq 0 ] || { echo "UNKNOWN - $out"; exit 3; }
+[ -n "$out" ] || { echo "CRITICAL - no pools imported"; exit 2; }
 
 rc=0 msg="" perf=""
 while read -r name health cap size alloc; do
