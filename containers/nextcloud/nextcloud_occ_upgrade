@@ -1,0 +1,2 @@
+sudo docker exec -it nextcloud /var/www/html/occ upgrade
+sudo docker exec -it nextcloud /var/www/html/occ db:add-missing-indices
