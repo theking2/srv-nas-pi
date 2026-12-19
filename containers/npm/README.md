@@ -119,6 +119,8 @@ cd ~ && ./update-hosts
 
 `update-hosts` copies `/etc/hosts.base`, appends the current [StevenBlack/hosts](https://github.com/StevenBlack/hosts) blocklist, moves the result to `/etc/hosts` and reloads dnsmasq (SIGHUP, which re-reads `/etc/hosts`). A direct edit of `/etc/hosts` works until the next run of `update-hosts`, then it is gone.
 
+The blocklist is appended without the names that `/etc/hosts.base` defines itself, so an entry there overrides a block: `click.discord.com` is listed in `hosts.base` with its real addresses and would otherwise also resolve to `0.0.0.0`. To unblock a name, add it to `hosts.base` with its address (IP first, then the name) and run `update-hosts`.
+
 A name must point only to `192.168.111.11`. If it is also on another line of `/etc/hosts.base`, or is the name of a DHCP reservation in `/etc/dnsmasq.hosts.conf` (MAC, name, IP), dnsmasq returns both addresses and clients may try the wrong one first. Remove or comment out the old entry. Example: `pi-nas` had a `.33` line in `hosts.base` and reservations for `.33` and `.44` from its time on the LAN.
 
 Find all entries for a name before you change anything:
