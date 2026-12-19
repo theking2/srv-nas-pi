@@ -160,7 +160,7 @@ Add `--san <other-name>` for further names. `<name>.crt` contains leaf and inter
 
 1. SSL Certificates > Add SSL Certificate > Custom: name `<name>.kingma`, Certificate `<name>.crt`, Certificate Key `<name>.key`, Intermediate empty.
 2. Proxy Hosts > Add: domain `<name>.kingma`, scheme and forward hostname/IP/port of the backend, Websockets Support if the app needs it.
-3. SSL tab: select the new certificate, enable Force SSL and HTTP/2.
+3. SSL tab: select the new certificate, enable Force SSL and HTTP/2 (not for Netgear switches, see [below](#login-loop-on-netgear-switches-http2)).
 4. Access tab: select `LAN only` unless the host is meant to be public (see above).
 
 Delete the local copies of `<name>.key` after the upload, NPM holds the key now.
@@ -206,3 +206,12 @@ sudo /usr/local/bin/step ca renew --force \
 ```
 
 After the forced renewal, "Valid from" in the `openssl s_client` output must show the current time. If `curl` reports a certificate problem, the root CA is missing in the client trust store. If it cannot connect, check the DNS record and that port `443` on `192.168.111.11` is reachable (`sudo ss -tlnp | grep ':443 '` on srv-nas-pi must show `docker-proxy`, not nginx of OMV).
+
+### Login loop on Netgear switches (HTTP/2)
+
+`switch.kingma` (Netgear GS308Ev4, `http://192.168.111.1`) must have **HTTP/2 Support off** on the SSL tab of its proxy host. With HTTP/2 on, the password is accepted but the browser lands on the login page again.
+
+Cause: HTTP/2 header names are lowercase and nginx passes `cookie:` on as it is. The switch only recognises `Cookie:`, so it never sees the session. Over HTTP/1.1 the browser sends `Cookie:` and nginx leaves it unchanged. Other Netgear Plus switches are reported to behave the same.
+
+- `npm-step-proxy.sh` always enables HTTP/2. Turn it off by hand after creating or recreating a host for such a switch.
+- `proxy_set_header Cookie $http_cookie;` on the Advanced tab has no effect: the generated `location /` has its own `proxy_set_header` lines, so nginx does not inherit the one from the server level.
