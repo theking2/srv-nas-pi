@@ -97,7 +97,7 @@ The published ports are defined in `containers/npm/compose.yaml`. The OMV port i
 
 ## ws-white (LLM server in the DMZ)
 
-ws-white runs `llama-server` (llama.cpp, router mode) on an RTX 2000 Ada. It sits in the DMZ and is published through NPM, like the other public services. Hardening scripts and details: `~/Projects/ws-white-hardening` on ws-white.
+ws-white runs `llama-server` (llama.cpp, router mode) on an RTX 2000 Ada. It sits in the DMZ and is published through NPM, like the other public services. Hardening scripts and details: `~/Projects/ws-white-hardening` on ws-white. Documentation of the host itself (hardware, models, T3 Code, operations): [theking2/ws-white](https://github.com/theking2/ws-white) (private).
 
 | What | Value |
 |------|-------|
