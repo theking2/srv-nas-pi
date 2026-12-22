@@ -63,7 +63,7 @@ IP | what | notes
 -|-|-
 192.168.0.1 | LAN | ISP1 router
 192.168.0.11 | srv-nas-pi | via Renkforce USB
-192.168.0.33 | ws-white | DMZ, llama-server local only (`ki.kingma.ch` not served since 2026-12-19)
+192.168.0.33 | ws-white | DMZ, llama-server for internal LAN use (`ki.kingma.ch` not served since 2026-12-19)
 xxx.xxx.xxx.xxx | WAN | https://\*.kingma.ch and https://\*.king.ma all proxied through npm
 
 ## Nameserver
@@ -97,13 +97,13 @@ The published ports are defined in `containers/npm/compose.yaml`. The OMV port i
 
 ## ws-white (LLM server in the DMZ)
 
-ws-white runs `llama-server` (llama.cpp, router mode) on an RTX 2000 Ada. It sits in the DMZ. **Since 2026-12-19 llama-server listens on `127.0.0.1:8080` only**: it serves T3 Code and opencode on ws-white itself, and `https://ki.kingma.ch` is no longer served. Reason: the public API had one gate (the API key), and llama.cpp parses untrusted network input. Hardening scripts and details: `~/Projects/ws-white-hardening` on ws-white. Documentation of the host itself (hardware, models, T3 Code, operations): [theking2/ws-white](https://github.com/theking2/ws-white) (private).
+ws-white runs `llama-server` (llama.cpp, router mode) on an RTX 2000 Ada. It sits in the DMZ. llama-server serves T3 Code and opencode on ws-white itself and, through srv-nas-pi, **internal LAN use only** (decided 2026-12-22). It is not public: `https://ki.kingma.ch` is no longer served since 2026-12-19. Reason: the public API had one gate (the API key), and llama.cpp parses untrusted network input. Hardening scripts and details: `~/Projects/ws-white-hardening` on ws-white. Documentation of the host itself (hardware, models, T3 Code, operations): [theking2/ws-white](https://github.com/theking2/ws-white) (private).
 
 | What | Value |
 |------|-------|
 | DMZ address | `192.168.0.33` (DHCP reservation on the office router, MAC `d8:5e:d3:86:6e:e1`) |
-| Service | `llama-server.service`, `127.0.0.1:8080`, OpenAI-compatible API, local clients only |
-| Listen address | `LLAMA_LISTEN=127.0.0.1` in `/etc/llama-server/llama-server.env` |
+| Service | `llama-server.service`, `127.0.0.1:8080` and `192.168.0.33:8080`, OpenAI-compatible API |
+| Listen address | `LLAMA_LISTEN=127.0.0.1,192.168.0.33` in `/etc/llama-server/llama-server.env` |
 | Public name | none. `ki.kingma.ch` (metanet NS, A record to the office WAN address) is not served |
 | Auth | API key still required, `Authorization: Bearer <key>` or `X-Api-Key: <key>` |
 
@@ -115,20 +115,20 @@ There is no route between LAN and DMZ, and ws-white has no LAN link (Wi-Fi off).
 |------|-------------|-----|
 | `192.168.0.11` (srv-nas-pi) | `22/tcp` | SSH jump host |
 | `192.168.0.11` (srv-nas-pi) | ICMP | ping |
-| `192.168.0.11` (srv-nas-pi) | `8080/tcp` | was the NPM proxy for `ki.kingma.ch`; unused since 2026-12-19, to be removed |
+| `192.168.0.11` (srv-nas-pi) | `8080/tcp` | llama-server for LAN clients, through NPM. Keep |
 | anything else | – | dropped |
 
 SSH on ws-white takes keys only and only `johannes@192.168.0.11`.
 
-### NPM proxy host `ki.kingma.ch`
+### NPM and llama-server
 
-**Disable it** (Proxy Hosts > `ki.kingma.ch` > Disable): it forwards to `192.168.0.33:8080`, which now refuses connections, so requests to `ki.kingma.ch` fail at NPM. Then remove the 8080 rule on ws-white: find it with `sudo firewall-cmd --zone=nas-proxy --list-all` (port or rich rule), remove it with `--permanent`, then `sudo firewall-cmd --reload`.
+Keep the public proxy host `ki.kingma.ch` disabled (NPM no longer answers for it, checked 2026-12-22). Keep the 8080 rule on ws-white.
 
-To make llama-server public again: on ws-white set `LLAMA_LISTEN=0.0.0.0` and `sudo systemctl restart llama-server`, keep the 8080 rule, and enable the host in NPM with these settings:
+For LAN access through NPM, use a proxy host with these settings (whether one exists was not checked when this was written):
 
-1. Details: domain `ki.kingma.ch`, scheme `http`, forward `192.168.0.33` port `8080`, Websockets Support on, Block Common Exploits on.
-2. SSL: Let's Encrypt certificate, Force SSL, HTTP/2.
-3. Access: **none**. The API key is the gate. (Every other host keeps `LAN only`, see [NPM](containers/npm/README.md).)
+1. Details: an internal domain name, scheme `http`, forward `192.168.0.33` port `8080`, Websockets Support on, Block Common Exploits on.
+2. SSL: certificate, Force SSL, HTTP/2.
+3. Access: `LAN only`, see [NPM](containers/npm/README.md). The API key is required as well.
 4. Advanced, for long and streamed answers:
 
 ```nginx
@@ -152,7 +152,7 @@ Host ws-white
 
 The key stays on the client; srv-nas-pi only forwards the TCP connection. Cockpit is masked on ws-white: its login takes the account password and would bypass key-only SSH.
 
-To use llama-server from a LAN client, tunnel it over that SSH connection: `ssh -N -L 8080:127.0.0.1:8080 ws-white`, then `http://127.0.0.1:8080` on the client.
+To use llama-server from a LAN client without NPM, tunnel it over that SSH connection: `ssh -N -L 8080:127.0.0.1:8080 ws-white`, then `http://127.0.0.1:8080` on the client.
 
 ### Test
 
@@ -160,8 +160,8 @@ To use llama-server from a LAN client, tunnel it over that SSH connection: `ssh 
 # on ws-white: backend answers locally
 curl -s http://127.0.0.1:8080/health                         # {"status":"ok"}
 
-# on srv-nas-pi: not reachable from the DMZ
-curl -s -m 5 http://192.168.0.33:8080/health || echo refused  # refused
+# on srv-nas-pi: reachable (firewall admits 192.168.0.11)
+curl -s -m 5 http://192.168.0.33:8080/health                 # {"status":"ok"}
 
 # from the LAN: console
 ssh ws-white
@@ -173,9 +173,9 @@ ssh ws-white
 
 ### Effect on srv-nas-pi jobs
 
-- The OMV rsync job to `Johannes@ws-white/e$` (see Maintenance log 2026-11-28) cannot reach ws-white from the LAN. ws-white's firewall admits only SSH, ping and the unused 8080 from `192.168.0.11`, so SMB is closed; an rsync over SSH to `192.168.0.33` would work, but pulling from a DMZ host into the NAS should be a deliberate decision.
+- The OMV rsync job to `Johannes@ws-white/e$` (see Maintenance log 2026-11-28) cannot reach ws-white from the LAN. ws-white's firewall admits only SSH, ping and 8080 from `192.168.0.11`, so SMB is closed; an rsync over SSH to `192.168.0.33` would work, but pulling from a DMZ host into the NAS should be a deliberate decision.
 - Icinga on srv-monitor (LAN) cannot check ws-white.
-- Nothing on srv-nas-pi uses llama-server any more.
+- No job on srv-nas-pi uses llama-server; it only passes LAN clients on.
 
 ## pool0 – tree
 
