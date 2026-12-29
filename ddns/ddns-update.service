@@ -1,0 +1,15 @@
+[Unit]
+Description=Update dynamic DNS with the public IPv4 of the DMZ uplink
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/ddns-update.env
+ExecStart=/usr/local/bin/ddns-update.sh
+DynamicUser=yes
+StateDirectory=ddns-update
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
