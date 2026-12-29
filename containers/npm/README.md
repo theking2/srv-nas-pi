@@ -102,6 +102,19 @@ Example: a new service `<name>.kingma` that NPM proxies over TLS with a certific
 
 **Access list:** NPM serves every proxy host on all its listeners, including the WAN forward (`192.168.0.11:9443`). A host without an access list is reachable from the internet by anyone who sends its `Host` header, even if DNS only knows the name in the LAN. The script therefore attaches the NPM access list `LAN only` to every host it creates (`-a <list>` for another one) and stops before creating anything if that list does not exist. `-a none` creates a public host on purpose. Create the list once under Access Lists: allow `192.168.111.0/26`, deny all, no authorization. When adding a host by hand (step 3), select it on the Access tab.
 
+**Checking existing hosts:** hosts created by hand or before the script may have no access list. `npm-lan-only.sh` attaches the list to every proxy host whose names all end in `.kingma`. It is a dry run unless `-y` is given, saves the current hosts to a JSON file first, skips hosts that already have a list (`-f` replaces it) and never touches the public names. `-c` creates the list when it does not exist.
+
+```bash
+./npm-lan-only.sh -e <admin e-mail>        # shows what would change; asks for the password
+./npm-lan-only.sh -e <admin e-mail> -y     # applies it
+```
+
+Test from outside the LAN (the WAN address from the router page) that the hosts now answer 403:
+
+```bash
+curl -sk -o /dev/null -w '%{http_code}\n' --resolve npm.kingma:443:<wan-ip> https://npm.kingma/
+```
+
 #### 1. DNS entry
 
 The local nameserver is `net-ns` (`192.168.111.2`, dnsmasq, domain `kingma`, also the DHCP server for `192.168.111.0/26`). dnsmasq serves `/etc/hosts` on net-ns, but that file is generated: do not edit it. The local names live in `/etc/hosts.base`. All names that NPM proxies are listed there on the lines for srv-nas-pi, the host that runs NPM. Add the new name to one of them:
