@@ -1,0 +1,17 @@
+[Unit]
+Description=Send replies of connections that arrived on eth1 (DMZ) back out through eth1
+Documentation=file:///usr/share/doc/srv-nas-pi/dmz-routing/README.md
+After=network-pre.target
+Before=network.target docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c 'iptables -t mangle -N DMZ_REPLY 2>/dev/null || iptables -t mangle -F DMZ_REPLY; \
+  iptables -t mangle -A DMZ_REPLY ! -i eth1 -j CONNMARK --restore-mark --nfmask 0x100 --ctmask 0x100; \
+  iptables -t mangle -A DMZ_REPLY -i eth1 -m conntrack --ctstate NEW -j CONNMARK --set-xmark 0x100/0x100; \
+  iptables -t mangle -C PREROUTING -j DMZ_REPLY 2>/dev/null || iptables -t mangle -I PREROUTING 1 -j DMZ_REPLY'
+ExecStop=/bin/sh -c 'iptables -t mangle -D PREROUTING -j DMZ_REPLY 2>/dev/null; iptables -t mangle -F DMZ_REPLY 2>/dev/null; iptables -t mangle -X DMZ_REPLY 2>/dev/null; true'
+
+[Install]
+WantedBy=multi-user.target
