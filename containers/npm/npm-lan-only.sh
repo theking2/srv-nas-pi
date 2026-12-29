@@ -82,8 +82,8 @@ unset NPM_PASSWORD
 [[ -n $TOKEN && $TOKEN != null ]] || { echo "login failed" >&2; exit 1; }
 
 # ---------- access list ----------
-ACL_ID=$(api GET /nginx/access-lists \
-  | jq -r --arg n "$ACCESS_LIST" '[.[] | select(.name == $n)][0].id // empty')
+ACLS=$(api GET /nginx/access-lists)
+ACL_ID=$(jq -r --arg n "$ACCESS_LIST" '[.[] | select(.name == $n)][0].id // empty' <<<"$ACLS")
 if [[ -z $ACL_ID ]]; then
   if [[ $CREATE == true && $APPLY == true ]]; then
     ACL_ID=$(api POST /nginx/access-lists -H 'Content-Type: application/json' -d "$(jq -n \
@@ -95,7 +95,14 @@ if [[ -z $ACL_ID ]]; then
     ACL_ID=0
     echo "[dry run] would create access list \"$ACCESS_LIST\": allow $LAN_CIDR, deny all"
   else
-    echo "access list \"$ACCESS_LIST\" does not exist; create it in the NPM UI or use -c" >&2
+    echo "access list \"$ACCESS_LIST\" does not exist." >&2
+    if [[ $(jq length <<<"$ACLS") -gt 0 ]]; then
+      echo "existing access lists (use one of them with -a '<name>'):" >&2
+      jq -r '.[] | "  id \(.id): \(.name)"' <<<"$ACLS" >&2
+    else
+      echo "there are no access lists yet." >&2
+    fi
+    echo "or create \"$ACCESS_LIST\" with -c (allow $LAN_CIDR, deny all)." >&2
     exit 1
   fi
 else
