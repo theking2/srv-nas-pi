@@ -68,7 +68,13 @@ xxx.xxx.xxx.xxx | WAN | https://\*.kingma.ch and https://\*.king.ma all proxied 
 
 ## Nameserver
 
-All public names are in metanet NS
+All public names are in metanet NS (Plesk, no API). The office ISP changes the public IPv4 of the DMZ router now and then (twice a year), so the names are a chain and only the last link is updated, by a timer on srv-nas-pi:
+
+```
+office.kingma.ch, cloud.kingma.ch, ...  CNAME  dmz.kingma.ch  CNAME  kingma-dmz.duckdns.org  A  <public IPv4>
+```
+
+See [`ddns/`](ddns/README.md).
 
 ## Routing and PAT
 
@@ -79,6 +85,8 @@ Port | forwared | What
 80 | 192.168.0.11:9080 | needed for speedtest (and let's encrypt renewals?)
 443 | 192.168.0.11:9443 | nextcloud/onlyoffice-docserver
 81 | 192.168.0.11:81 | NPM admin, off (we manage from LAN only)
+
+srv-nas-pi has a gateway on each NIC. Replies of the port forwards must leave through the DMZ NIC, everything else through the LAN NIC: see [`dmz-routing/`](dmz-routing/README.md).
 
 ## Ports on srv-nas-pi
 

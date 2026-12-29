@@ -1,0 +1,48 @@
+# Source based routing for the two uplinks of srv-nas-pi, see README.md.
+network:
+  version: 2
+  ethernets:
+    eth1:
+      dhcp4-overrides:
+        use-routes: false        # DMZ DHCP must not install a default route in main
+        use-dns: false
+        use-domains: true
+      routes:
+        - to: 192.168.0.0/24
+          scope: link
+          table: 100
+        - to: 0.0.0.0/0
+          via: 192.168.0.1
+          table: 100
+      routing-policy:
+        - from: 192.168.0.11     # traffic of the host itself (tor, ...) sourced from the DMZ address
+          table: 100
+          priority: 100
+        - from: 0.0.0.0/0
+          mark: 256              # 0x100, replies of connections that came in on eth1 (see dmz-reply-mark.service)
+          table: 100
+          priority: 90
+    eth0:
+      routes:
+        - to: 192.168.111.0/26
+          scope: link
+          table: 111
+        - to: 0.0.0.0/0
+          via: 192.168.111.30
+          table: 111
+      routing-policy:
+        # Private destinations always use the main table (connected nets, docker bridges, the
+        # host's own addresses). Without these, the catch-all default in tables 100/111 would
+        # capture host <-> container traffic.
+        - to: 10.0.0.0/8
+          table: 254
+          priority: 80
+        - to: 172.16.0.0/12
+          table: 254
+          priority: 80
+        - to: 192.168.0.0/16
+          table: 254
+          priority: 80
+        - from: 192.168.111.11
+          table: 111
+          priority: 110
